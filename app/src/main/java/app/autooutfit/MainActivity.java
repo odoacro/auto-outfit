@@ -13,6 +13,7 @@ import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.InputType;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.widget.AdapterView;
@@ -266,22 +267,37 @@ public class MainActivity extends Activity {
         TextView name = text(dateLabel(d.day, today), 17, c.text);
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         head.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-        if (d.worn) head.addView(text("✓ Puesto", 13, c.accent));
-        card.addView(head);
-
+        if (d.worn) head.addView(text("✓ Puesto", 13, c.accent), margins(-2, -2, 0, 0, dp(10), 0));
         // Un día confirmado ya no se cambia: el clima y el trabajo solo se muestran.
-        LinearLayout chips = row();
-        for (Climate cl : Climate.values()) {
-            TextView chip = chip(cl.label, d.climate == cl);
-            if (!d.worn) chip.setOnClickListener(v -> changeClimate(index, cl));
-            chips.addView(chip, margins(-2, -2, 0, 0, dp(6), 0));
-        }
-        View gap = new View(this);
-        chips.addView(gap, new LinearLayout.LayoutParams(0, 1, 1));
         TextView work = chip("Trabajo", d.work);
         if (!d.worn) work.setOnClickListener(v -> toggleWork(index));
-        chips.addView(work);
-        card.addView(chips, margins(-1, -2, 0, dp(12), 0, dp(8)));
+        head.addView(work);
+        card.addView(head);
+
+        // Los cuatro climas van en dos filas de dos para que quepan con cualquier tamaño de letra.
+        Climate[] climates = Climate.values();
+        LinearLayout chips = null;
+        for (int k = 0; k < climates.length; k++) {
+            Climate cl = climates[k];
+            if (k % 2 == 0) {
+                chips = row();
+                card.addView(chips, margins(-1, -2, 0, dp(k == 0 ? 12 : 6), 0, 0));
+            }
+            TextView chip = chip(cl.label, d.climate == cl);
+            chip.setPadding(dp(4), dp(6), dp(4), dp(6));
+            chip.setMaxLines(1);
+            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            // Con letra grande del sistema, el texto se encoge para caber en su cuarto de fila.
+            if (Build.VERSION.SDK_INT >= 26) {
+                chip.setAutoSizeTextTypeUniformWithConfiguration(9, 13, 1, TypedValue.COMPLEX_UNIT_SP);
+            }
+            if (!d.worn) chip.setOnClickListener(v -> changeClimate(index, cl));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            lp.setMargins(0, 0, k % 2 == 0 ? dp(6) : 0, 0);
+            chips.addView(chip, lp);
+        }
+        View space = new View(this);
+        card.addView(space, new LinearLayout.LayoutParams(-1, dp(8)));
 
         for (String id : d.items) {
             Garment g = store.garment(id);
@@ -638,10 +654,10 @@ public class MainActivity extends Activity {
                 "Solo usa ropa limpia hasta el día de colada. Los días de trabajo reservan su ropa primero.",
                 "Elige antes las prendas que menos te has puesto, para que uses todo el armario.",
                 "No repite un conjunto de las últimas semanas ni la misma prenda dos días seguidos si puede evitarlo.",
-                "Frío: jersey y chaqueta. Templado: chaqueta o americana. Calor: sin capas.",
+                "Frío: jersey y chaqueta. Templado: chaqueta. Calor: sin capas. Lluvia: jersey e impermeable.",
                 "El jersey contrasta con lo que lleva debajo y la chaqueta con lo que cubre.",
-                "La americana va sola sobre una camiseta oscura, y nunca con deportivas.",
-                "Los días de trabajo siguen tu guía formal fija, con cinturón y zapatos negros. Las camisas Oxford solo salen esos días.",
+                "Los días de trabajo siguen tu guía formal fija, con cinturón y zapatos negros. Con frío añade el abrigo y la boina, y con lluvia el impermeable.",
+                "La ropa marcada como formal (camisas Oxford, americana, abrigo, boina) solo sale los días de trabajo.",
                 "Al cambiar el clima conserva la ropa base y cambia solo las capas.",
                 "Solo cuentan como usos los días que confirmas con «Me lo he puesto».",
         };

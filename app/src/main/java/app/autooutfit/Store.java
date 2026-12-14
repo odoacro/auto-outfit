@@ -31,7 +31,7 @@ import java.util.Map;
 public final class Store {
     private static final String FILE = "estado.json";
     /** Formato del fichero. Un estado de otro formato se descarta y se empieza con el armario inicial. */
-    private static final int VERSION = 2;
+    private static final int VERSION = 3;
     /** Historial que se conserva: medio año basta para no repetir y pesa poco. */
     private static final int HISTORY_DAYS = 183;
 

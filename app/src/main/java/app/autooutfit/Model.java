@@ -11,8 +11,9 @@ public final class Model {
 
     public enum Cat {
         CAMISETA("Camisetas"), CAMISA("Camisas"), JERSEY("Jerséis"), PANTALON("Pantalones"),
-        CHAQUETA("Chaquetas"), AMERICANA("Americanas"), CALZADO("Calzado"),
-        CINTURON("Cinturones"), TIRANTES("Tirantes"), CASA("Casa y campo");
+        CHAQUETA("Chaquetas"), AMERICANA("Americanas"), ABRIGO("Abrigos"), IMPERMEABLE("Impermeables"),
+        CALZADO("Calzado"), CINTURON("Cinturones"), TIRANTES("Tirantes"), SOMBRERO("Gorros y boinas"),
+        CASA("Casa y campo");
 
         public final String label;
         Cat(String label) { this.label = label; }
@@ -27,7 +28,7 @@ public final class Model {
     }
 
     public enum Climate {
-        FRIO("Frío"), TEMPLADO("Templado"), CALOR("Calor");
+        FRIO("Frío"), TEMPLADO("Templado"), CALOR("Calor"), LLUVIA("Lluvia");
 
         public final String label;
         Climate(String label) { this.label = label; }
@@ -142,11 +143,16 @@ public final class Model {
         g.add(new Garment("pantalon-marino", "Pantalón de vestir azul marino", Cat.PANTALON, Use.FORMAL, 0x1E2B45, 1, 4).level(3));
 
         g.add(new Garment("chaqueta-campo", "Chaqueta de campo verde oliva", Cat.CHAQUETA, Use.INFORMAL, 0x5B6340, 1, 0));
-        g.add(new Garment("americana-marino", "Americana azul marino", Cat.AMERICANA, Use.AMBOS, 0x1E2B45, 1, 0).level(2));
+        g.add(new Garment("americana-marino", "Americana azul marino", Cat.AMERICANA, Use.FORMAL, 0x1E2B45, 1, 0).level(3));
+        // Colores supuestos: Recio no los dio y puede cambiarlos en el Armario.
+        g.add(new Garment("abrigo-abuelo", "Abrigo del abuelo", Cat.ABRIGO, Use.FORMAL, 0x3A3A3C, 1, 0).level(3));
+        g.add(new Garment("chaqueta-ejercito-aire", "Chaqueta del Ejército del Aire", Cat.IMPERMEABLE, Use.AMBOS, 0x4A5A70, 1, 0));
 
         g.add(new Garment("vans-negras", "Vans negras", Cat.CALZADO, Use.INFORMAL, 0x1C1C1E, 1, 0));
         g.add(new Garment("vans-grises", "Vans grises", Cat.CALZADO, Use.INFORMAL, 0x8A8D93, 1, 0));
-        g.add(new Garment("deportivas", "Deportivas", Cat.CALZADO, Use.INFORMAL, 0x5E6066, 1, 0).level(0));
+        Garment trainers = new Garment("deportivas", "Deportivas viejas", Cat.CALZADO, Use.INFORMAL, 0x5E6066, 1, 0).level(0);
+        trainers.active = false;
+        g.add(trainers);
         g.add(new Garment("zapatos-negros", "Zapatos de vestir negros", Cat.CALZADO, Use.FORMAL, 0x111111, 1, 0).level(3));
         // El negro va con los zapatos de vestir; el marrón, con vaqueros.
         g.add(new Garment("cinturon-negro", "Cinturón negro", Cat.CINTURON, Use.AMBOS, 0x1C1C1E, 1, 0).level(2));
@@ -155,6 +161,11 @@ public final class Model {
         Garment braces = new Garment("tirantes", "Tirantes", Cat.TIRANTES, Use.FORMAL, 0x2A2A2A, 1, 0).level(3);
         braces.active = false;
         g.add(braces);
+
+        g.add(new Garment("boina-verde", "Boina verde oscura", Cat.SOMBRERO, Use.FORMAL, 0x2F4A3A, 1, 0).level(3));
+        Garment beanie = new Garment("gorro-lana", "Gorro de lana gris", Cat.SOMBRERO, Use.INFORMAL, 0x80838A, 1, 0);
+        beanie.active = false;
+        g.add(beanie);
 
         Garment p1 = new Garment("polar-negro", "Forro polar negro", Cat.CASA, Use.INFORMAL, 0x1C1C1E, 1, 0);
         Garment p2 = new Garment("polar-gris", "Forro polar gris", Cat.CASA, Use.INFORMAL, 0x6E7076, 1, 0);

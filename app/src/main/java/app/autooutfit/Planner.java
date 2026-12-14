@@ -109,6 +109,7 @@ public final class Planner {
         int wd = d.weekday();
         String[] base = WORK[wd < 5 ? wd : (wd == 5 ? 0 : 2)]; // sábado como lunes, domingo como miércoles
         List<String> missing = new ArrayList<>(), dirty = new ArrayList<>();
+        Garment rain = d.climate == Climate.LLUVIA ? first(byId.values(), used, Cat.IMPERMEABLE) : null;
         for (String id : concat(base, WORK_ALWAYS)) {
             Garment g = byId.get(id);
             if (g == null || !g.active) {
@@ -116,11 +117,25 @@ public final class Planner {
                 continue;
             }
             boolean layer = g.cat == Cat.AMERICANA || g.cat == Cat.JERSEY;
+            // Con lluvia, la americana se queda en casa si hay impermeable: va encima de todo.
+            if (g.cat == Cat.AMERICANA && rain != null) continue;
             if (layer && d.climate == Climate.CALOR) continue;
             if (g.remaining(used.get(id)) <= 0) dirty.add(g.name);
             d.items.add(id);
         }
-        if (d.climate == Climate.FRIO) d.note += " No tienes abrigo formal: con mucho frío, añade la chaqueta de campo al salir.";
+        if (d.climate == Climate.FRIO) {
+            Garment coat = first(byId.values(), used, Cat.ABRIGO);
+            if (coat == null) {
+                d.note += " No tienes abrigo formal activo: con mucho frío, añade la chaqueta de campo al salir.";
+            } else {
+                d.items.add(coat.id);
+                Garment hat = first(byId.values(), used, Cat.SOMBRERO);
+                if (hat != null) d.items.add(hat.id);
+            }
+        } else if (d.climate == Climate.LLUVIA) {
+            if (rain != null) d.items.add(rain.id);
+            else d.note += " No tienes impermeable activo: llevas la americana.";
+        }
         if (!missing.isEmpty()) d.warning = "Faltan prendas de la guía formal: " + join(", ", missing) + ".";
         else if (!dirty.isEmpty()) d.warning = "Toca lavar antes: " + join(", ", dirty) + ".";
     }
@@ -147,14 +162,18 @@ public final class Planner {
         }
         List<Garment> jerseys = new ArrayList<>(), outers = new ArrayList<>();
         String overused = "";
-        if (d.climate == Climate.FRIO) {
+        if (d.climate == Climate.FRIO || d.climate == Climate.LLUVIA) {
             jerseys = pick(wardrobe, used, Cat.JERSEY);
             if (jerseys.isEmpty()) {
                 // El jersey no toca la piel: antes que dejar el día sin conjunto, se repite uno y se avisa.
                 jerseys = pick(wardrobe, null, Cat.JERSEY);
-                overused = "Repites jersey por encima de su límite de lavado: con tus jerséis no llegas a la colada.";
+                overused += "Repites jersey por encima de su límite de lavado: con tus jerséis no llegas a la colada. ";
             }
-            outers = pick(wardrobe, used, Cat.CHAQUETA);
+            outers = pick(wardrobe, used, d.climate == Climate.LLUVIA ? Cat.IMPERMEABLE : Cat.CHAQUETA);
+            if (outers.isEmpty() && d.climate == Climate.LLUVIA) {
+                outers = pick(wardrobe, used, Cat.CHAQUETA);
+                if (!outers.isEmpty()) overused += "No tienes impermeable activo: llevas la chaqueta. ";
+            }
         } else if (d.climate == Climate.TEMPLADO) {
             outers = pick(wardrobe, used, Cat.CHAQUETA, Cat.AMERICANA);
         }
@@ -163,7 +182,7 @@ public final class Planner {
         if (tops.isEmpty()) empty.add("camisetas o camisas");
         if (bottoms.isEmpty()) empty.add("pantalones");
         if (shoes.isEmpty()) empty.add("calzado");
-        if (d.climate == Climate.FRIO && jerseys.isEmpty()) empty.add("jerséis");
+        if ((d.climate == Climate.FRIO || d.climate == Climate.LLUVIA) && jerseys.isEmpty()) empty.add("jerséis");
         if (d.climate != Climate.CALOR && outers.isEmpty()) empty.add("chaquetas");
         if (!empty.isEmpty()) {
             d.warning = "No queda ropa limpia de: " + join(", ", empty) + ". Pon la colada.";
@@ -211,14 +230,22 @@ public final class Planner {
             return;
         }
         d.items.addAll(ids(choice));
-        d.warning = overused;
+        d.warning = overused.trim();
+        // Gorro o boina de diario, si hay alguno activo: solo con frío o lluvia.
+        if (d.climate == Climate.FRIO || d.climate == Climate.LLUVIA) {
+            Garment hat = null;
+            for (Garment g : pick(wardrobe, used, Cat.SOMBRERO)) {
+                if (hat == null || totals.get(g.id) < totals.get(hat.id)) hat = g;
+            }
+            if (hat != null) d.items.add(hat.id);
+        }
         if (choice[0].cat == Cat.CAMISA) d.note = "Camisa por dentro.";
     }
 
     /**
      * Reglas de un conjunto de diario.
      * <ul>
-     *   <li>El jersey contrasta con lo que lleva debajo, y la chaqueta con lo que cubre.</li>
+     *   <li>El jersey contrasta con lo que lleva debajo, y la chaqueta con lo que cubre (no el impermeable).</li>
      *   <li>La americana va sola sobre una camisa o una camiseta oscura, nunca sobre jersey.</li>
      *   <li>El estilo de las prendas no se separa más de un nivel (nada de americana con deportivas).</li>
      * </ul>
@@ -228,7 +255,9 @@ public final class Planner {
         Garment under = jersey != null ? jersey : top;
         if (jersey != null && !Colors.contrasts(top.color, jersey.color)) return false;
         // Sobre camiseta, la americana no necesita contrastar: negro o gris oscuro bajo marino es un clásico.
-        if (outer != null && outer.cat != Cat.AMERICANA && !Colors.contrasts(under.color, outer.color)) return false;
+        // El impermeable tampoco: se lleva cerrado y encima de todo.
+        boolean free = outer != null && (outer.cat == Cat.AMERICANA || outer.cat == Cat.IMPERMEABLE);
+        if (outer != null && !free && !Colors.contrasts(under.color, outer.color)) return false;
         if (outer != null && outer.cat == Cat.AMERICANA) {
             if (jersey != null) return false;
             if (top.cat != Cat.CAMISA && Colors.lightness(top.color) >= 45) return false;
@@ -244,6 +273,16 @@ public final class Planner {
         return max - min <= 1;
     }
 
+    /** Primera prenda activa para el trabajo (de uso formal o ambos) de ese tipo con usos limpios. */
+    private static Garment first(Collection<Garment> all, Map<String, Integer> used, Cat cat) {
+        Garment best = null;
+        for (Garment g : all) {
+            if (!g.active || g.use == Model.Use.INFORMAL || g.cat != cat || g.remaining(used.get(g.id)) <= 0) continue;
+            if (best == null || g.totalWears < best.totalWears) best = g;
+        }
+        return best;
+    }
+
     /** Deja solo las prendas de {@code keep}; si ninguna sigue disponible, devuelve la lista entera. */
     private static List<Garment> keepOnly(List<Garment> list, List<String> keep) {
         List<Garment> out = new ArrayList<>();
@@ -257,7 +296,7 @@ public final class Planner {
      */
     public static boolean fits(List<Garment> wardrobe, List<PlanDay> days, int index, List<String> items, Settings s) {
         Map<String, Garment> byId = index(wardrobe);
-        Garment[] o = new Garment[6];
+        Garment[] o = new Garment[7];
         for (String id : items) {
             Garment g = byId.get(id);
             if (g == null || !g.forCasual()) return false;
@@ -265,7 +304,7 @@ public final class Planner {
             if (slot < 0 || o[slot] != null) return false;
             o[slot] = g;
         }
-        if (o[0] == null || o[3] == null || o[4] == null || !valid(o)) return false;
+        if (o[0] == null || o[3] == null || o[4] == null || !valid(Arrays.copyOf(o, 6))) return false;
 
         // Solo cuenta el exceso de las prendas de la variante en el periodo de colada de ese día:
         // otro día puede ir por encima del límite con aviso sin que eso impida recuperar la variante.
@@ -290,15 +329,16 @@ public final class Planner {
         return true;
     }
 
-    /** Posición de cada tipo en un conjunto de diario: arriba, jersey, capa, pantalón, calzado, cinturón. */
+    /** Posición de cada tipo en un conjunto de diario: arriba, jersey, capa, pantalón, calzado, cinturón, gorro. */
     private static int slot(Cat cat) {
         switch (cat) {
             case CAMISETA: case CAMISA: return 0;
             case JERSEY: return 1;
-            case CHAQUETA: case AMERICANA: return 2;
+            case CHAQUETA: case AMERICANA: case IMPERMEABLE: case ABRIGO: return 2;
             case PANTALON: return 3;
             case CALZADO: return 4;
             case CINTURON: return 5;
+            case SOMBRERO: return 6;
             default: return -1;
         }
     }
@@ -349,13 +389,14 @@ public final class Planner {
     }
 
     /**
-     * Identifica un conjunto sin contar calzado, cinturón ni tirantes, que cambian poco el aspecto.
+     * Identifica un conjunto sin contar calzado, cinturón, tirantes ni sombrero, que cambian poco el aspecto.
      */
     public static String signature(Collection<String> items, Map<String, Garment> byId) {
         List<String> parts = new ArrayList<>();
         for (String id : items) {
             Garment g = byId.get(id);
-            if (g != null && (g.cat == Cat.CALZADO || g.cat == Cat.TIRANTES || g.cat == Cat.CINTURON)) continue;
+            if (g != null && (g.cat == Cat.CALZADO || g.cat == Cat.TIRANTES || g.cat == Cat.CINTURON
+                    || g.cat == Cat.SOMBRERO)) continue;
             parts.add(id);
         }
         parts.sort(null);
