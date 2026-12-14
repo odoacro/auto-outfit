@@ -49,9 +49,27 @@ import java.util.Set;
 import java.util.TimeZone;
 
 public class MainActivity extends Activity {
-    // Paleta de la interfaz: fondo casi negro, tarjetas grafito y un acento verde salvia.
-    private static final int BG = 0xFF111214, CARD = 0xFF1B1C20, LINE = 0xFF2C2D33;
-    private static final int TEXT = 0xFFECECEE, MUTED = 0xFF8E9096, ACCENT = 0xFFA9C1A6, WARN = 0xFFE0B36A;
+    /**
+     * Paleta Gruvbox. Cada pareja de texto y fondo supera 4,5:1 y cada borde de control 3:1 (WCAG 2.2 AA).
+     * En modo claro el acento es el azul apagado de Gruvbox porque su verde agua no llega a 4,5:1.
+     */
+    private static final class Palette {
+        final int bg, card, divider, border, text, muted, accent, onAccent, warn, swatchEdge;
+
+        Palette(boolean dark) {
+            if (dark) {
+                bg = 0xFF282828; card = 0xFF3C3836; divider = 0xFF504945; border = 0xFF928374;
+                text = 0xFFEBDBB2; muted = 0xFFBDAE93; accent = 0xFF8EC07C; onAccent = 0xFF282828;
+                warn = 0xFFFABD2F; swatchEdge = border;
+            } else {
+                bg = 0xFFFBF1C7; card = 0xFFF2E5BC; divider = 0xFFD5C4A1; border = 0xFF7C6F64;
+                text = 0xFF3C3836; muted = 0xFF665C54; accent = 0xFF076678; onAccent = 0xFFFBF1C7;
+                warn = 0xFF9D0006; swatchEdge = border;
+            }
+        }
+    }
+
+    private Palette c;
 
     private static final String[] WEEKDAYS = {"lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo"};
     private static final String[] MONTHS = {"ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"};
@@ -63,9 +81,13 @@ public class MainActivity extends Activity {
             0x2E4A7A, 0x3F5F8A, 0x6F8DB3, 0xA9C4E4, 0xC6DDF0, 0x5B6340,
             0x8FA58C, 0x2F4A3A, 0x6B2A33, 0x5C4033, 0xB9A589, 0xA8865A,
     };
+    private static final String[] PALETTE_NAMES = {
+            "Negro", "Gris oscuro", "Gris", "Gris claro", "Blanco roto", "Azul marino",
+            "Azul", "Vaquero medio", "Vaquero claro", "Azul claro", "Celeste", "Verde oliva",
+            "Verde salvia", "Verde botella", "Burdeos", "Marrón", "Beis", "Camel",
+    };
 
     private static final String RELEASE = "https://github.com/odoacro/auto-outfit/releases/download/latest/";
-    private static final String INSTALL = "app.autooutfit.INSTALL";
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final Random rnd = new Random();
@@ -77,13 +99,13 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        getWindow().setStatusBarColor(BG);
-        getWindow().setNavigationBarColor(BG);
         store = Store.load(this, today());
+        setTheme(store.settings.dark ? R.style.AppDark : R.style.AppLight);
+        c = new Palette(store.settings.dark);
+        super.onCreate(savedInstanceState);
+        if (savedInstanceState != null) tab = savedInstanceState.getInt("tab");
         buildShell();
         refreshDay();
-        if (INSTALL.equals(getIntent().getAction())) onInstallResult(getIntent());
         checkUpdate(false);
     }
 
@@ -94,9 +116,9 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    protected void onNewIntent(Intent intent) {
-        super.onNewIntent(intent);
-        if (INSTALL.equals(intent.getAction())) onInstallResult(intent);
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        out.putInt("tab", tab);
     }
 
     /** Al abrir o volver a la app: apunta los días pasados y rellena los que falten. */
@@ -106,7 +128,7 @@ public class MainActivity extends Activity {
         boolean any = false;
         for (int i = 0; i < locked.length; i++) {
             PlanDay d = store.plan.get(i);
-            locked[i] = !d.items.isEmpty() || !d.warning.isEmpty();
+            locked[i] = !d.items.isEmpty();
             any |= !locked[i];
         }
         if (any) plan(locked, new HashSet<>());
@@ -125,6 +147,18 @@ public class MainActivity extends Activity {
         Set<String> avoid = new HashSet<>();
         if (different) avoid.add(Planner.signature(store.plan.get(index).items, Planner.index(store.wardrobe)));
         plan(locked, avoid);
+        store.save();
+        render();
+    }
+
+    /** Tras la colada, rehace los días vacíos o con aviso y deja intactos los que ya estaban bien. */
+    private void replanPending() {
+        boolean[] locked = new boolean[store.plan.size()];
+        for (int i = 0; i < locked.length; i++) {
+            PlanDay d = store.plan.get(i);
+            locked[i] = !d.items.isEmpty() && d.warning.isEmpty();
+        }
+        plan(locked, new HashSet<>());
         store.save();
         render();
     }
@@ -150,7 +184,7 @@ public class MainActivity extends Activity {
     private void buildShell() {
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackgroundColor(BG);
+        root.setBackgroundColor(c.bg);
 
         scroll = new ScrollView(this);
         content = new LinearLayout(this);
@@ -160,15 +194,15 @@ public class MainActivity extends Activity {
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         View line = new View(this);
-        line.setBackgroundColor(LINE);
+        line.setBackgroundColor(c.divider);
         root.addView(line, new LinearLayout.LayoutParams(-1, dp(1)));
 
         LinearLayout nav = new LinearLayout(this);
-        nav.setBackgroundColor(BG);
+        nav.setBackgroundColor(c.bg);
         String[] names = {"Semana", "Armario", "Ajustes"};
         for (int i = 0; i < 3; i++) {
             final int t = i;
-            TextView tv = text(names[i], 14, MUTED);
+            TextView tv = text(names[i], 14, c.muted);
             tv.setGravity(Gravity.CENTER);
             tv.setPadding(0, dp(16), 0, dp(18));
             tv.setOnClickListener(v -> {
@@ -185,7 +219,7 @@ public class MainActivity extends Activity {
 
     private void render() {
         for (int i = 0; i < 3; i++) {
-            tabs[i].setTextColor(i == tab ? ACCENT : MUTED);
+            tabs[i].setTextColor(i == tab ? c.accent : c.muted);
             tabs[i].setTypeface(Typeface.create("sans-serif-medium", i == tab ? Typeface.BOLD : Typeface.NORMAL));
         }
         content.removeAllViews();
@@ -217,13 +251,13 @@ public class MainActivity extends Activity {
         card.setOrientation(LinearLayout.VERTICAL);
         card.setPadding(dp(16), dp(14), dp(16), dp(10));
         boolean isToday = d.day == today;
-        card.setBackground(rounded(CARD, 18, isToday ? ACCENT : 0));
+        card.setBackground(rounded(c.card, 18, isToday ? c.accent : 0));
 
         LinearLayout head = row();
-        TextView name = text(dateLabel(d.day, today), 17, TEXT);
+        TextView name = text(dateLabel(d.day, today), 17, c.text);
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         head.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-        if (d.work) head.addView(text("Trabajo", 12, ACCENT));
+        if (d.work) head.addView(text("Trabajo", 12, c.accent));
         card.addView(head);
 
         LinearLayout chips = row();
@@ -252,22 +286,22 @@ public class MainActivity extends Activity {
             card.addView(itemRow(g));
         }
         if (!d.note.isEmpty()) {
-            TextView note = text(d.note, 13, MUTED);
+            TextView note = text(d.note, 13, c.muted);
             card.addView(note, margins(-1, -2, 0, dp(6), 0, 0));
         }
         if (!d.warning.isEmpty()) {
-            TextView warn = text(d.warning, 13, WARN);
+            TextView warn = text(d.warning, 13, c.warn);
             card.addView(warn, margins(-1, -2, 0, dp(6), 0, 0));
         }
 
         if (!d.work) {
-            TextView other = text("Otra combinación", 13, ACCENT);
+            TextView other = text("Otra combinación", 13, c.accent);
             other.setPadding(dp(8), dp(10), 0, dp(4));
             other.setGravity(Gravity.END);
             other.setOnClickListener(v -> replanDay(index, true));
             card.addView(other, new LinearLayout.LayoutParams(-1, -2));
         } else {
-            card.addView(text("La ropa de trabajo sigue tu guía formal.", 12, MUTED), margins(-1, -2, 0, dp(8), 0, dp(4)));
+            card.addView(text("La ropa de trabajo sigue tu guía formal.", 12, c.muted), margins(-1, -2, 0, dp(8), 0, dp(4)));
         }
         return withMargin(card, 0, dp(12), 0, 0);
     }
@@ -276,7 +310,7 @@ public class MainActivity extends Activity {
         LinearLayout r = row();
         r.setPadding(0, dp(5), 0, dp(5));
         r.addView(swatch(g.color, 14), margins(dp(14), dp(14), 0, 0, dp(12), 0));
-        r.addView(text(g.name, 15, TEXT));
+        r.addView(text(g.name, 15, c.text));
         return r;
     }
 
@@ -300,13 +334,12 @@ public class MainActivity extends Activity {
         }
         subtitle(active + " prendas en las combinaciones · " + dirty + " con usos desde la colada");
         LinearLayout actions = row();
-        actions.addView(pill("He puesto la colada", true, v -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+        actions.addView(pill("He puesto la colada", true, v -> new AlertDialog.Builder(this)
                 .setTitle("¿Colada hecha?")
                 .setMessage("Toda la ropa vuelve a contar como limpia.")
                 .setPositiveButton("Sí", (dlg, w) -> {
                     Planner.laundry(store.wardrobe);
-                    store.save();
-                    render();
+                    replanPending();
                 })
                 .setNegativeButton("No", null)
                 .show()), margins(-2, -2, 0, 0, dp(8), 0));
@@ -317,17 +350,17 @@ public class MainActivity extends Activity {
             List<Garment> list = new ArrayList<>();
             for (Garment g : store.wardrobe) if (g.cat == cat) list.add(g);
             if (list.isEmpty()) continue;
-            TextView h = text(cat.label.toUpperCase(Locale.ROOT), 12, MUTED);
+            TextView h = text(cat.label.toUpperCase(Locale.ROOT), 12, c.muted);
             h.setLetterSpacing(0.08f);
             content.addView(h, margins(-1, -2, dp(4), dp(20), 0, dp(6)));
             LinearLayout card = new LinearLayout(this);
             card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(rounded(CARD, 18, 0));
+            card.setBackground(rounded(c.card, 18, 0));
             card.setPadding(dp(16), dp(6), dp(16), dp(6));
             for (int i = 0; i < list.size(); i++) {
                 if (i > 0) {
                     View l = new View(this);
-                    l.setBackgroundColor(LINE);
+                    l.setBackgroundColor(c.divider);
                     card.addView(l, new LinearLayout.LayoutParams(-1, dp(1)));
                 }
                 card.addView(garmentRow(list.get(i)));
@@ -339,10 +372,13 @@ public class MainActivity extends Activity {
     private View garmentRow(Garment g) {
         LinearLayout r = row();
         r.setPadding(0, dp(12), 0, dp(12));
-        r.addView(swatch(g.color, 22), margins(dp(22), dp(22), 0, 0, dp(14), 0));
+        View sw = swatch(g.color, 22);
+        // Solo se atenúa la muestra: el texto conserva su contraste y «Fuera de las combinaciones» indica el estado.
+        sw.setAlpha(g.active ? 1f : 0.4f);
+        r.addView(sw, margins(dp(22), dp(22), 0, 0, dp(14), 0));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
-        col.addView(text(g.name + (g.qty > 1 ? "  ×" + g.qty : ""), 15, TEXT));
+        col.addView(text(g.name + (g.qty > 1 ? "  ×" + g.qty : ""), 15, c.text));
         String status;
         if (!g.active) status = "Fuera de las combinaciones";
         else if (g.washEvery == 0) status = "No se lava · puesta " + g.totalWears + " veces";
@@ -350,9 +386,8 @@ public class MainActivity extends Activity {
             int left = g.remaining(g.usedSinceWash);
             status = (left > 0 ? "Quedan " + left + " usos limpios" : "En el cesto") + " · puesta " + g.totalWears + " veces";
         }
-        col.addView(text(status, 12, g.active && g.washEvery > 0 && g.remaining(g.usedSinceWash) <= 0 ? WARN : MUTED));
+        col.addView(text(status, 12, g.active && g.washEvery > 0 && g.remaining(g.usedSinceWash) <= 0 ? c.warn : c.muted));
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-        r.setAlpha(g.active ? 1f : 0.5f);
         r.setOnClickListener(v -> editGarment(g));
         return r;
     }
@@ -386,12 +421,14 @@ public class MainActivity extends Activity {
         GridLayout grid = new GridLayout(this);
         grid.setColumnCount(6);
         List<View> dots = new ArrayList<>();
-        for (int c : PALETTE) {
+        for (int k0 = 0; k0 < PALETTE.length; k0++) {
+            int rgb = PALETTE[k0];
             View dot = new View(this);
-            dot.setBackground(dotDrawable(c, c == color[0]));
+            dot.setBackground(dotDrawable(rgb, rgb == color[0]));
+            dot.setContentDescription(PALETTE_NAMES[k0]);
             dot.setOnClickListener(v -> {
-                color[0] = c;
-                for (int k = 0; k < dots.size(); k++) dots.get(k).setBackground(dotDrawable(PALETTE[k], PALETTE[k] == c));
+                color[0] = rgb;
+                for (int k = 0; k < dots.size(); k++) dots.get(k).setBackground(dotDrawable(PALETTE[k], PALETTE[k] == rgb));
             });
             dots.add(dot);
             GridLayout.LayoutParams lp = new GridLayout.LayoutParams();
@@ -417,14 +454,27 @@ public class MainActivity extends Activity {
 
         ScrollView sv = new ScrollView(this);
         sv.addView(form);
-        AlertDialog.Builder b = new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+        AlertDialog.Builder b = new AlertDialog.Builder(this)
                 .setTitle(isNew ? "Nueva prenda" : "Editar prenda")
                 .setView(sv)
                 .setNegativeButton("Cancelar", null)
-                .setPositiveButton("Guardar", (dlg, w) -> {
+                .setPositiveButton("Guardar", null);
+        if (!isNew) {
+            b.setNeutralButton("Borrar", (dlg, w) -> new AlertDialog.Builder(this)
+                    .setTitle("¿Borrar " + existing.name + "?")
+                    .setPositiveButton("Borrar", (d2, w2) -> {
+                        store.wardrobe.remove(existing);
+                        replanAll(false);
+                    })
+                    .setNegativeButton("Cancelar", null)
+                    .show());
+        }
+        AlertDialog dialog = b.show();
+        // Guardar se maneja aquí para que un nombre vacío no cierre el diálogo y se pierda lo escrito.
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
                     String n = name.getText().toString().trim();
                     if (n.isEmpty()) {
-                        toast("La prenda necesita un nombre");
+                        name.setError("Escribe un nombre");
                         return;
                     }
                     Garment g = isNew
@@ -439,19 +489,9 @@ public class MainActivity extends Activity {
                     g.washEvery = Math.max(0, parse(wash, 1));
                     g.active = active.isChecked();
                     if (isNew) store.wardrobe.add(g);
+                    dialog.dismiss();
                     replanAll(false);
                 });
-        if (!isNew) {
-            b.setNeutralButton("Borrar", (dlg, w) -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                    .setTitle("¿Borrar " + existing.name + "?")
-                    .setPositiveButton("Borrar", (d2, w2) -> {
-                        store.wardrobe.remove(existing);
-                        replanAll(false);
-                    })
-                    .setNegativeButton("Cancelar", null)
-                    .show());
-        }
-        b.show();
     }
 
     private String newId(String name) {
@@ -466,6 +506,22 @@ public class MainActivity extends Activity {
 
     private void renderSettings() {
         title("Ajustes");
+
+        content.addView(label("Tema"));
+        LinearLayout theme = row();
+        String[] themes = {"Oscuro", "Claro"};
+        for (int i = 0; i < 2; i++) {
+            boolean dark = i == 0;
+            TextView chip = chip(themes[i], store.settings.dark == dark);
+            chip.setOnClickListener(v -> {
+                if (store.settings.dark == dark) return;
+                store.settings.dark = dark;
+                store.save();
+                recreate();
+            });
+            theme.addView(chip, margins(-2, -2, 0, dp(4), dp(8), 0));
+        }
+        content.addView(theme);
 
         content.addView(label("Día de colada"));
         String[] days = new String[8];
@@ -491,7 +547,7 @@ public class MainActivity extends Activity {
         });
         content.addView(rep);
 
-        TextView how = text("Cómo decide", 17, TEXT);
+        TextView how = text("Cómo decide", 17, c.text);
         how.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         content.addView(how, margins(-1, -2, 0, dp(28), 0, dp(8)));
         String[] rules = {
@@ -503,7 +559,7 @@ public class MainActivity extends Activity {
                 "La americana va sola sobre camisa o camiseta oscura, y nunca con deportivas.",
                 "Los días de trabajo siguen tu guía formal fija.",
         };
-        for (String r : rules) content.addView(text("·  " + r, 14, MUTED), margins(-1, -2, 0, dp(4), 0, dp(4)));
+        for (String r : rules) content.addView(text("·  " + r, 14, c.muted), margins(-1, -2, 0, dp(4), 0, dp(4)));
 
         int version = 0;
         try {
@@ -511,7 +567,7 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {
             // El propio paquete siempre existe.
         }
-        content.addView(text("Versión " + version, 13, MUTED), margins(-1, -2, 0, dp(28), 0, dp(8)));
+        content.addView(text("Versión " + version, 13, c.muted), margins(-1, -2, 0, dp(28), 0, dp(8)));
         LinearLayout r = row();
         r.addView(pill("Buscar actualización", false, v -> checkUpdate(true)));
         content.addView(r);
@@ -547,7 +603,7 @@ public class MainActivity extends Activity {
                 }
                 ui.post(() -> {
                     if (isFinishing()) return;
-                    new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    new AlertDialog.Builder(this)
                             .setTitle("Hay una versión nueva")
                             .setMessage("Tienes la " + mine + " y está disponible la " + remote + ".")
                             .setPositiveButton("Actualizar", (d, w) -> downloadUpdate())
@@ -582,10 +638,11 @@ public class MainActivity extends Activity {
                     out.close();
                     in.close();
 
-                    Intent back = new Intent(this, MainActivity.class).setAction(INSTALL);
+                    // Receptor no exportado: ninguna otra app puede hacerse pasar por el instalador.
+                    Intent back = new Intent(this, InstallReceiver.class);
                     int flags = PendingIntent.FLAG_UPDATE_CURRENT
                             | (Build.VERSION.SDK_INT >= 31 ? PendingIntent.FLAG_MUTABLE : 0);
-                    PendingIntent pi = PendingIntent.getActivity(this, 2, back, flags);
+                    PendingIntent pi = PendingIntent.getBroadcast(this, 2, back, flags);
                     session.commit(pi.getIntentSender());
                 } finally {
                     session.close();
@@ -596,38 +653,20 @@ public class MainActivity extends Activity {
         }, "auto-outfit-download").start();
     }
 
-    /** Android devuelve aquí el resultado de la instalación; lo normal es que pida confirmación. */
-    private void onInstallResult(Intent intent) {
-        int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
-        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            Intent confirm = intent.getParcelableExtra(Intent.EXTRA_INTENT);
-            if (confirm != null) {
-                try {
-                    startActivity(confirm);
-                } catch (Exception e) {
-                    toast("No se pudo abrir el instalador");
-                }
-            }
-        } else if (status != PackageInstaller.STATUS_SUCCESS) {
-            String msg = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-            toast("Actualización cancelada" + (msg == null ? "" : ": " + msg));
-        }
-    }
-
     // ---------- Piezas de interfaz ----------
 
     private void title(String s) {
-        TextView t = text(s, 30, TEXT);
+        TextView t = text(s, 30, c.text);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         content.addView(t);
     }
 
     private void subtitle(String s) {
-        content.addView(text(s, 14, MUTED), margins(-1, -2, 0, dp(6), 0, dp(14)));
+        content.addView(text(s, 14, c.muted), margins(-1, -2, 0, dp(6), 0, dp(14)));
     }
 
     private TextView label(String s) {
-        TextView t = text(s, 13, MUTED);
+        TextView t = text(s, 13, c.muted);
         t.setPadding(0, dp(14), 0, dp(2));
         return t;
     }
@@ -649,17 +688,21 @@ public class MainActivity extends Activity {
     }
 
     private TextView chip(String s, boolean on) {
-        TextView t = text(s, 13, on ? BG : MUTED);
+        TextView t = text(s, 13, on ? c.onAccent : c.muted);
         t.setPadding(dp(12), dp(6), dp(12), dp(6));
-        t.setBackground(rounded(on ? ACCENT : Color.TRANSPARENT, 14, on ? 0 : LINE));
+        t.setBackground(rounded(on ? c.accent : Color.TRANSPARENT, 14, on ? 0 : c.border));
+        // El lector de pantalla anuncia «seleccionado»: el estado no depende solo del color.
+        t.setSelected(on);
+        t.setMinHeight(dp(32));
+        t.setGravity(Gravity.CENTER);
         return t;
     }
 
     private TextView pill(String s, boolean primary, View.OnClickListener l) {
-        TextView t = text(s, 14, primary ? BG : TEXT);
+        TextView t = text(s, 14, primary ? c.onAccent : c.text);
         t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         t.setPadding(dp(18), dp(10), dp(18), dp(10));
-        t.setBackground(rounded(primary ? ACCENT : CARD, 20, primary ? 0 : LINE));
+        t.setBackground(rounded(primary ? c.accent : c.card, 20, primary ? 0 : c.border));
         t.setOnClickListener(l);
         return t;
     }
@@ -669,8 +712,9 @@ public class MainActivity extends Activity {
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.OVAL);
         d.setColor(0xFF000000 | rgb);
-        d.setStroke(dp(1), 0x33FFFFFF);
+        d.setStroke(dp(1), c.swatchEdge);
         v.setBackground(d);
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         v.setMinimumWidth(dp(sizeDp));
         v.setMinimumHeight(dp(sizeDp));
         return v;
@@ -680,7 +724,7 @@ public class MainActivity extends Activity {
         GradientDrawable d = new GradientDrawable();
         d.setShape(GradientDrawable.OVAL);
         d.setColor(0xFF000000 | rgb);
-        d.setStroke(dp(selected ? 3 : 1), selected ? ACCENT : 0x33FFFFFF);
+        d.setStroke(dp(selected ? 3 : 1), selected ? c.accent : c.swatchEdge);
         return d;
     }
 

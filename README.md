@@ -10,7 +10,9 @@ Descarga `AutoOutfit.apk` de la [última compilación](https://github.com/odoacr
 
 - **Semana.** Siete tarjetas desde hoy. Marca en cada día si hace frío, templado o calor y si es día de trabajo. «Otra combinación» cambia ese día y «Nueva semana» cambia todos.
 - **Armario.** Tus prendas con sus usos limpios. Toca una para editarla. «He puesto la colada» vuelve a dejar toda la ropa limpia.
-- **Ajustes.** Día de colada y semanas sin repetir un conjunto.
+- **Ajustes.** Tema claro u oscuro, día de colada y semanas sin repetir un conjunto.
+
+La interfaz usa la paleta Gruvbox y cumple WCAG 2.2 AA en contraste (texto ≥ 4,5:1, bordes de controles ≥ 3:1) y en tamaño de los objetivos táctiles (≥ 24 dp). En modo claro el acento es el azul apagado de Gruvbox, porque su verde agua no llega a 4,5:1.
 
 Los días pasados se apuntan solos como puestos, y el día de colada deja la ropa limpia al terminar.
 

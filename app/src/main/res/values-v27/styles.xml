@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Desde Android 8.1 la barra de navegación admite iconos oscuros sobre fondo claro. -->
+    <style name="AppLight" parent="AppLightBase">
+        <item name="android:navigationBarColor">@color/light_bg</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+</resources>

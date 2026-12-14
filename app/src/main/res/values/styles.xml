@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="AppDark" parent="android:Theme.Material.NoActionBar">
+        <item name="android:colorAccent">@color/dark_accent</item>
+        <item name="android:colorPrimary">@color/dark_bg</item>
+        <item name="android:colorPrimaryDark">@color/dark_bg</item>
+        <item name="android:colorBackground">@color/dark_bg</item>
+        <item name="android:windowBackground">@color/dark_bg</item>
+        <item name="android:statusBarColor">@color/dark_bg</item>
+        <item name="android:navigationBarColor">@color/dark_bg</item>
+        <item name="android:textColorPrimary">@color/dark_fg</item>
+        <item name="android:textColorSecondary">@color/dark_muted</item>
+        <item name="android:textColorHint">@color/dark_muted</item>
+        <item name="android:alertDialogTheme">@style/DialogDark</item>
+    </style>
+
+    <style name="AppLightBase" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">@color/light_accent</item>
+        <item name="android:colorPrimary">@color/light_bg</item>
+        <item name="android:colorPrimaryDark">@color/light_bg</item>
+        <item name="android:colorBackground">@color/light_bg</item>
+        <item name="android:windowBackground">@color/light_bg</item>
+        <item name="android:statusBarColor">@color/light_bg</item>
+        <!-- Antes de Android 8.1 los iconos de navegación son siempre blancos: barra oscura. -->
+        <item name="android:navigationBarColor">@color/light_fg</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:textColorPrimary">@color/light_fg</item>
+        <item name="android:textColorSecondary">@color/light_muted</item>
+        <item name="android:textColorHint">@color/light_muted</item>
+        <item name="android:alertDialogTheme">@style/DialogLight</item>
+    </style>
+
+    <!-- values-v27 añade iconos oscuros en la barra de navegación. -->
+    <style name="AppLight" parent="AppLightBase" />
+
+    <style name="DialogDark" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">@color/dark_accent</item>
+        <item name="android:colorBackground">@color/dark_card</item>
+        <item name="android:textColorPrimary">@color/dark_fg</item>
+        <item name="android:textColorSecondary">@color/dark_muted</item>
+        <item name="android:textColorHint">@color/dark_muted</item>
+    </style>
+
+    <style name="DialogLight" parent="android:Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">@color/light_accent</item>
+        <item name="android:colorBackground">@color/light_card</item>
+        <item name="android:textColorPrimary">@color/light_fg</item>
+        <item name="android:textColorSecondary">@color/light_muted</item>
+        <item name="android:textColorHint">@color/light_muted</item>
+    </style>
+</resources>

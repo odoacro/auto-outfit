@@ -34,7 +34,10 @@ android {
     lint {
         warningsAsErrors true
         abortOnError true
-        // Avisos de reglas que no aplican a una app sin AndroidX ni Play Store.
-        disable 'OldTargetApi', 'GradleDependency', 'SetTextI18n', 'RtlHardcoded', 'HardcodedText'
+        // Reglas que no aplican a una app sin AndroidX, sin copia de seguridad y fuera de Play Store.
+        disable 'OldTargetApi', 'ExpiredTargetSdkVersion', 'ExpiringTargetSdkVersion', 'GradleDependency',
+                'SetTextI18n', 'RtlHardcoded', 'HardcodedText', 'DataExtractionRules'
+        textReport true
+        textOutput file("$buildDir/reports/lint.txt")
     }
 }

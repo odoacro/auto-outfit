@@ -54,6 +54,10 @@ public final class Planner {
             totals.put(g.id, g.totalWears);
         }
 
+        // Lo que se llevó ayer, que ya no está en el plan, para no repetir prenda hoy.
+        List<String> beforeFirst = new ArrayList<>();
+        for (Worn w : history) if (!days.isEmpty() && w.day == days.get(0).day - 1) beforeFirst = w.items;
+
         Set<String> recent = new HashSet<>(avoid);
         int from = days.isEmpty() ? 0 : days.get(0).day - s.noRepeatWeeks * 7;
         for (Worn w : history) if (w.day >= from) recent.add(w.signature);
@@ -67,7 +71,7 @@ public final class Planner {
         while (start < days.size()) {
             int end = start;
             while (end < days.size() - 1 && days.get(end).weekday() != s.laundryDay) end++;
-            planPeriod(byId, wardrobe, days, locked, start, end, used, totals, recent, rnd);
+            planPeriod(byId, wardrobe, days, locked, start, end, used, totals, recent, beforeFirst, rnd);
             boolean washed = days.get(end).weekday() == s.laundryDay;
             if (washed) for (String id : used.keySet()) used.put(id, 0);
             start = end + 1;
@@ -76,7 +80,8 @@ public final class Planner {
 
     private static void planPeriod(Map<String, Garment> byId, List<Garment> wardrobe, List<PlanDay> days,
                                    boolean[] locked, int start, int end, Map<String, Integer> used,
-                                   Map<String, Integer> totals, Set<String> recent, Random rnd) {
+                                   Map<String, Integer> totals, Set<String> recent, List<String> beforeFirst,
+                                   Random rnd) {
         // 1. Días fijos y días de trabajo: su ropa se reserva antes de elegir la del resto.
         for (int i = start; i <= end; i++) {
             PlanDay d = days.get(i);
@@ -87,7 +92,7 @@ public final class Planner {
         for (int i = start; i <= end; i++) {
             PlanDay d = days.get(i);
             if (locked[i] || d.work) continue;
-            List<String> yesterday = i > 0 ? days.get(i - 1).items : new ArrayList<>();
+            List<String> yesterday = i > 0 ? days.get(i - 1).items : beforeFirst;
             casual(byId, wardrobe, d, used, totals, recent, yesterday, rnd);
             consume(d.items, used, totals);
             if (!d.items.isEmpty()) recent.add(signature(d.items, byId));
@@ -113,8 +118,8 @@ public final class Planner {
             d.items.add(id);
         }
         if (d.climate == Climate.FRIO) d.note += " No tienes abrigo formal: con mucho frío, añade la chaqueta de campo al salir.";
-        if (!missing.isEmpty()) d.warning = "Faltan prendas de la guía formal: " + String.join(", ", missing) + ".";
-        else if (!dirty.isEmpty()) d.warning = "Toca lavar antes: " + String.join(", ", dirty) + ".";
+        if (!missing.isEmpty()) d.warning = "Faltan prendas de la guía formal: " + join(", ", missing) + ".";
+        else if (!dirty.isEmpty()) d.warning = "Toca lavar antes: " + join(", ", dirty) + ".";
     }
 
     private static void casual(Map<String, Garment> byId, List<Garment> wardrobe, PlanDay d, Map<String, Integer> used,
@@ -148,7 +153,7 @@ public final class Planner {
         if (d.climate == Climate.FRIO && jerseys.isEmpty()) empty.add("jerséis");
         if (d.climate != Climate.CALOR && outers.isEmpty()) empty.add("chaquetas");
         if (!empty.isEmpty()) {
-            d.warning = "No queda ropa limpia de: " + String.join(", ", empty) + ". Pon la colada.";
+            d.warning = "No queda ropa limpia de: " + join(", ", empty) + ". Pon la colada.";
             return;
         }
         if (jerseys.isEmpty()) jerseys.add(null);
@@ -197,11 +202,13 @@ public final class Planner {
         Garment top = o[0], jersey = o[1], outer = o[2];
         Garment under = jersey != null ? jersey : top;
         if (jersey != null && !Colors.contrasts(top.color, jersey.color)) return false;
-        // La americana se lleva abierta y no necesita contrastar: negro o gris oscuro bajo marino es un clásico.
+        // Sobre camiseta, la americana no necesita contrastar: negro o gris oscuro bajo marino es un clásico.
         if (outer != null && outer.cat != Cat.AMERICANA && !Colors.contrasts(under.color, outer.color)) return false;
         if (outer != null && outer.cat == Cat.AMERICANA) {
             if (jersey != null) return false;
             if (top.cat != Cat.CAMISA && Colors.lightness(top.color) >= 45) return false;
+            // Sobre camisa sí debe contrastar: camisa azul oscuro con americana marino queda todo en azul.
+            if (top.cat == Cat.CAMISA && !Colors.contrasts(top.color, outer.color)) return false;
         }
         int min = Integer.MAX_VALUE, max = Integer.MIN_VALUE;
         for (Garment g : o) {
@@ -257,7 +264,7 @@ public final class Planner {
             parts.add(id);
         }
         parts.sort(null);
-        return String.join("|", parts);
+        return join("|", parts);
     }
 
     private static List<String> ids(Garment[] o) {
@@ -270,6 +277,16 @@ public final class Planner {
         Map<String, Garment> m = new HashMap<>();
         for (Garment g : wardrobe) m.put(g.id, g);
         return m;
+    }
+
+    /** {@code String.join} solo existe desde Android 8 y la app admite Android 7. */
+    private static String join(String sep, List<String> parts) {
+        StringBuilder sb = new StringBuilder();
+        for (String p : parts) {
+            if (sb.length() > 0) sb.append(sep);
+            sb.append(p);
+        }
+        return sb.toString();
     }
 
     private static String[] concat(String[] a, String[] b) {

@@ -78,7 +78,7 @@ public final class Store {
             PlanDay p = find(d);
             if (p != null && !p.items.isEmpty()) {
                 Planner.wear(wardrobe, p);
-                history.add(new Worn(d, Planner.signature(p.items, Planner.index(wardrobe))));
+                history.add(new Worn(d, Planner.signature(p.items, Planner.index(wardrobe)), new ArrayList<>(p.items)));
             }
             if (PlanDay.weekday(d) == settings.laundryDay) Planner.laundry(wardrobe);
         }
@@ -109,6 +109,7 @@ public final class Store {
         o.put("lastProcessed", lastProcessed);
         o.put("laundryDay", settings.laundryDay);
         o.put("noRepeatWeeks", settings.noRepeatWeeks);
+        o.put("dark", settings.dark);
         JSONArray w = new JSONArray();
         for (Garment g : wardrobe) {
             JSONObject j = new JSONObject();
@@ -143,6 +144,7 @@ public final class Store {
             JSONObject j = new JSONObject();
             j.put("day", x.day);
             j.put("signature", x.signature);
+            j.put("items", new JSONArray(x.items));
             h.put(j);
         }
         o.put("history", h);
@@ -153,6 +155,7 @@ public final class Store {
         lastProcessed = o.getInt("lastProcessed");
         settings.laundryDay = o.getInt("laundryDay");
         settings.noRepeatWeeks = o.getInt("noRepeatWeeks");
+        settings.dark = o.getBoolean("dark");
         JSONArray w = o.getJSONArray("wardrobe");
         for (int i = 0; i < w.length(); i++) {
             JSONObject j = w.getJSONObject(i);
@@ -179,7 +182,10 @@ public final class Store {
         JSONArray h = o.getJSONArray("history");
         for (int i = 0; i < h.length(); i++) {
             JSONObject j = h.getJSONObject(i);
-            history.add(new Worn(j.getInt("day"), j.getString("signature")));
+            JSONArray items = j.getJSONArray("items");
+            List<String> ids = new ArrayList<>();
+            for (int k = 0; k < items.length(); k++) ids.add(items.getString(k));
+            history.add(new Worn(j.getInt("day"), j.getString("signature"), ids));
         }
     }
 

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Paleta Gruvbox. Contrastes comprobados para WCAG 2.2 AA: texto ≥ 4,5:1 y bordes de controles ≥ 3:1. -->
+<resources>
+    <color name="dark_bg">#FF282828</color>
+    <color name="dark_card">#FF3C3836</color>
+    <color name="dark_fg">#FFEBDBB2</color>
+    <color name="dark_muted">#FFBDAE93</color>
+    <color name="dark_accent">#FF8EC07C</color>
+
+    <color name="light_bg">#FFFBF1C7</color>
+    <color name="light_card">#FFF2E5BC</color>
+    <color name="light_fg">#FF3C3836</color>
+    <color name="light_muted">#FF665C54</color>
+    <color name="light_accent">#FF076678</color>
+</resources>

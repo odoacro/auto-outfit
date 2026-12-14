@@ -92,10 +92,12 @@ public final class Model {
     public static final class Worn {
         public final int day;
         public final String signature;
+        public final List<String> items;
 
-        public Worn(int day, String signature) {
+        public Worn(int day, String signature, List<String> items) {
             this.day = day;
             this.signature = signature;
+            this.items = items;
         }
     }
 
@@ -103,6 +105,7 @@ public final class Model {
         /** 0 = lunes … 6 = domingo, -1 = solo a mano. */
         public int laundryDay = 6;
         public int noRepeatWeeks = 4;
+        public boolean dark = true;
     }
 
     /** Armario inicial con la ropa que Recio describió en diciembre de 2026. */
