@@ -1,0 +1,31 @@
+# Auto Outfit
+
+App Android que decide qué ropa ponerte cada día de la semana con la ropa de tu armario.
+
+## Instalación
+
+Descarga `AutoOutfit.apk` de la [última compilación](https://github.com/odoacro/auto-outfit/releases/tag/latest) e instálalo. Al abrirse, la app comprueba si hay una versión nueva y ofrece actualizarse.
+
+## Uso
+
+- **Semana.** Siete tarjetas desde hoy. Marca en cada día si hace frío, templado o calor y si es día de trabajo. «Otra combinación» cambia ese día y «Nueva semana» cambia todos.
+- **Armario.** Tus prendas con sus usos limpios. Toca una para editarla. «He puesto la colada» vuelve a dejar toda la ropa limpia.
+- **Ajustes.** Día de colada y semanas sin repetir un conjunto.
+
+Los días pasados se apuntan solos como puestos, y el día de colada deja la ropa limpia al terminar.
+
+## Reglas
+
+1. Solo propone ropa con usos limpios hasta el día de colada. Los días de trabajo reservan su ropa antes que el resto.
+2. Prefiere las prendas menos usadas, para que se use todo el armario.
+3. No repite un conjunto (sin contar el calzado) de las últimas semanas, y evita la misma prenda dos días seguidos.
+4. Frío: jersey y chaqueta. Templado: chaqueta o americana. Calor: sin capas.
+5. El jersey contrasta con lo que lleva debajo, y la chaqueta con lo que cubre. El contraste se mide en el espacio de color CIELAB.
+6. La americana va sola sobre una camisa o una camiseta oscura.
+7. El estilo de las prendas de un conjunto no se separa más de un nivel (deportivo, diario, arreglado, de vestir).
+8. Los días de trabajo siguen una plantilla formal fija por día de la semana.
+9. Si en una semana de frío no llegan los jerséis a la colada, repite uno y avisa.
+
+## Datos
+
+El estado se guarda en `estado.json`, dentro de la app. Se conserva al actualizar y se pierde al desinstalar.

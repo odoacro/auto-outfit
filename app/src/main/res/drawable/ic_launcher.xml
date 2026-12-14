@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Percha verde salvia sobre fondo grafito. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp"
+    android:viewportWidth="48" android:viewportHeight="48">
+    <path android:fillColor="#16171A" android:pathData="M0,0h48v48h-48z" />
+    <path
+        android:strokeColor="#A9C1A6"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M21,14.5a3,3 0,1 1,3 3v3.5M24,21L9.5,31.5h29L24,21" />
+</vector>
