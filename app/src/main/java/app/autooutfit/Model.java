@@ -50,6 +50,8 @@ public final class Model {
         public boolean active = true;
         /** Estilo: 0 deportivo, 1 diario, 2 arreglado, 3 de vestir. Un conjunto no mezcla niveles separados por más de uno. */
         public int level = 1;
+        /** Calzado de lluvia: sale todos los días de lluvia y ningún otro. */
+        public boolean rain;
 
         public Garment(String id, String name, Cat cat, Use use, int color, int qty, int washEvery) {
             this.id = id;
@@ -150,6 +152,10 @@ public final class Model {
 
         g.add(new Garment("vans-negras", "Vans negras", Cat.CALZADO, Use.INFORMAL, 0x1C1C1E, 1, 0));
         g.add(new Garment("vans-grises", "Vans grises", Cat.CALZADO, Use.INFORMAL, 0x8A8D93, 1, 0));
+        // Color supuesto: Recio no lo dio y puede cambiarlo en el Armario.
+        Garment boots = new Garment("botas-trabajo", "Botas de trabajo", Cat.CALZADO, Use.INFORMAL, 0x4A3527, 1, 0);
+        boots.rain = true;
+        g.add(boots);
         Garment trainers = new Garment("deportivas", "Deportivas viejas", Cat.CALZADO, Use.INFORMAL, 0x5E6066, 1, 0).level(0);
         trainers.active = false;
         g.add(trainers);

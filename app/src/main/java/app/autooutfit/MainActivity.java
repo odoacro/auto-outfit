@@ -547,6 +547,14 @@ public class MainActivity extends Activity {
         form.addView(label("Usos antes de lavar (0 = no se lava)"));
         form.addView(wash);
 
+        CheckBox rain = new CheckBox(this);
+        rain.setText("Calzado solo para lluvia");
+        rain.setChecked(!isNew && existing.rain);
+        form.addView(rain, margins(-1, -2, 0, dp(10), 0, 0));
+        // La casilla solo tiene sentido para el calzado.
+        rain.setVisibility(cat.getSelectedItemPosition() == Cat.CALZADO.ordinal() ? View.VISIBLE : View.GONE);
+        onPick(cat, pos -> rain.setVisibility(pos == Cat.CALZADO.ordinal() ? View.VISIBLE : View.GONE));
+
         CheckBox active = new CheckBox(this);
         active.setText("Entra en las combinaciones");
         active.setChecked(isNew || existing.active);
@@ -588,6 +596,7 @@ public class MainActivity extends Activity {
                     g.qty = Math.max(1, parse(qty, 1));
                     g.washEvery = Math.max(0, parse(wash, 1));
                     g.active = active.isChecked();
+                    g.rain = rain.isChecked() && g.cat == Cat.CALZADO;
                     if (isNew) store.wardrobe.add(g);
                     dialog.dismiss();
                     replanAll(false);
@@ -654,7 +663,7 @@ public class MainActivity extends Activity {
                 "Solo usa ropa limpia hasta el día de colada. Los días de trabajo reservan su ropa primero.",
                 "Elige antes las prendas que menos te has puesto, para que uses todo el armario.",
                 "No repite un conjunto de las últimas semanas ni la misma prenda dos días seguidos si puede evitarlo.",
-                "Frío: jersey y chaqueta. Templado: chaqueta. Calor: sin capas. Lluvia: jersey e impermeable.",
+                "Frío: jersey y chaqueta. Templado: chaqueta. Calor: sin capas. Lluvia: jersey, impermeable y el calzado de lluvia.",
                 "El jersey contrasta con lo que lleva debajo y la chaqueta con lo que cubre.",
                 "Los días de trabajo siguen tu guía formal fija, con cinturón y zapatos negros. Con frío añade el abrigo y la boina, y con lluvia el impermeable.",
                 "La ropa marcada como formal (camisas Oxford, americana, abrigo, boina) solo sale los días de trabajo.",

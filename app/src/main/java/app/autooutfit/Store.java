@@ -155,6 +155,7 @@ public final class Store {
             j.put("totalWears", g.totalWears);
             j.put("active", g.active);
             j.put("level", g.level);
+            j.put("rain", g.rain);
             w.put(j);
         }
         o.put("wardrobe", w);
@@ -200,6 +201,7 @@ public final class Store {
             g.totalWears = j.getInt("totalWears");
             g.active = j.getBoolean("active");
             g.level = j.getInt("level");
+            g.rain = j.getBoolean("rain");
             wardrobe.add(g);
         }
         JSONArray p = o.getJSONArray("plan");

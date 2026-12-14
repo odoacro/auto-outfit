@@ -22,7 +22,7 @@ El día de colada deja la ropa limpia al terminar.
 1. Solo propone ropa con usos limpios hasta el día de colada. Los días de trabajo reservan su ropa antes que el resto.
 2. Prefiere las prendas menos usadas, para que se use todo el armario.
 3. No repite un conjunto (sin contar el calzado) de las últimas semanas, y evita la misma prenda dos días seguidos.
-4. Frío: jersey y chaqueta. Templado: chaqueta. Calor: sin capas. Lluvia: jersey e impermeable.
+4. Frío: jersey y chaqueta. Templado: chaqueta. Calor: sin capas. Lluvia: jersey, impermeable y el calzado marcado para lluvia (las botas de trabajo), que no sale ningún otro día.
 5. El jersey contrasta con lo que lleva debajo, y la chaqueta con lo que cubre. El contraste se mide en el espacio de color CIELAB.
 6. La ropa formal (camisas Oxford, americana, pantalones de vestir, abrigo, boina) solo sale los días de trabajo.
 7. El estilo de las prendas de un conjunto no se separa más de un nivel (deportivo, diario, arreglado, de vestir).

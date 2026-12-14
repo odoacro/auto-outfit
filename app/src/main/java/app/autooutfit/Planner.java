@@ -149,7 +149,7 @@ public final class Planner {
 
         List<Garment> tops = pick(wardrobe, used, Cat.CAMISETA, Cat.CAMISA);
         List<Garment> bottoms = pick(wardrobe, used, Cat.PANTALON);
-        List<Garment> shoes = pick(wardrobe, used, Cat.CALZADO);
+        List<Garment> shoes = rainShoes(pick(wardrobe, used, Cat.CALZADO), d.climate == Climate.LLUVIA);
         List<Garment> belts = pick(wardrobe, used, Cat.CINTURON);
         boolean kept = !d.keep.isEmpty();
         if (kept) {
@@ -283,6 +283,16 @@ public final class Planner {
         return best;
     }
 
+    /**
+     * Con lluvia, solo el calzado de lluvia si hay alguno; sin lluvia, nunca el calzado de lluvia,
+     * salvo que no quede otro (entonces vale cualquiera antes que dejar el día sin calzado).
+     */
+    private static List<Garment> rainShoes(List<Garment> shoes, boolean raining) {
+        List<Garment> out = new ArrayList<>();
+        for (Garment g : shoes) if (g.rain == raining) out.add(g);
+        return out.isEmpty() ? shoes : out;
+    }
+
     /** Deja solo las prendas de {@code keep}; si ninguna sigue disponible, devuelve la lista entera. */
     private static List<Garment> keepOnly(List<Garment> list, List<String> keep) {
         List<Garment> out = new ArrayList<>();
@@ -305,6 +315,11 @@ public final class Planner {
             o[slot] = g;
         }
         if (o[0] == null || o[3] == null || o[4] == null || !valid(Arrays.copyOf(o, 6))) return false;
+        // El calzado de la variante debe ser el que elegiría hoy el planificador para ese clima.
+        boolean raining = days.get(index).climate == Climate.LLUVIA;
+        List<Garment> shoes = new ArrayList<>();
+        for (Garment g : wardrobe) if (g.forCasual() && g.cat == Cat.CALZADO) shoes.add(g);
+        if (!rainShoes(shoes, raining).contains(o[4])) return false;
 
         // Solo cuenta el exceso de las prendas de la variante en el periodo de colada de ese día:
         // otro día puede ir por encima del límite con aviso sin que eso impida recuperar la variante.
