@@ -136,8 +136,12 @@ public class MainActivity extends Activity {
         render();
     }
 
+    /** Planifica y guarda el conjunto de cada día como el de su clima actual. */
     private void plan(boolean[] locked, Set<String> avoid) {
         Planner.plan(store.wardrobe, store.plan, locked, store.history, store.settings, avoid, rnd);
+        for (PlanDay d : store.plan) {
+            if (!d.work && !d.items.isEmpty()) d.variants.put(d.climate.name(), new ArrayList<>(d.items));
+        }
     }
 
     private void replanDay(int index, boolean different) {
@@ -145,7 +149,11 @@ public class MainActivity extends Activity {
         java.util.Arrays.fill(locked, true);
         locked[index] = false;
         Set<String> avoid = new HashSet<>();
-        if (different) avoid.add(Planner.signature(store.plan.get(index).items, Planner.index(store.wardrobe)));
+        PlanDay day = store.plan.get(index);
+        if (different) {
+            avoid.add(Planner.signature(day.items, Planner.index(store.wardrobe)));
+            day.variants.clear();
+        }
         plan(locked, avoid);
         store.save();
         render();
@@ -166,6 +174,7 @@ public class MainActivity extends Activity {
     private void replanAll(boolean different) {
         Set<String> avoid = new HashSet<>();
         if (different) {
+            for (PlanDay d : store.plan) if (!d.worn) d.variants.clear();
             Map<String, Garment> byId = Planner.index(store.wardrobe);
             for (PlanDay d : store.plan) avoid.add(Planner.signature(d.items, byId));
         }
@@ -249,7 +258,7 @@ public class MainActivity extends Activity {
     private View dayCard(PlanDay d, int index, int today) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setPadding(dp(16), dp(14), dp(16), dp(10));
+        card.setPadding(dp(16), dp(14), dp(16), dp(12));
         boolean isToday = d.day == today;
         card.setBackground(rounded(c.card, 18, isToday ? c.accent : 0));
 
@@ -257,26 +266,20 @@ public class MainActivity extends Activity {
         TextView name = text(dateLabel(d.day, today), 17, c.text);
         name.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         head.addView(name, new LinearLayout.LayoutParams(0, -2, 1));
-        if (d.work) head.addView(text("Trabajo", 12, c.accent));
+        if (d.worn) head.addView(text("✓ Puesto", 13, c.accent));
         card.addView(head);
 
+        // Un día confirmado ya no se cambia: el clima y el trabajo solo se muestran.
         LinearLayout chips = row();
-        for (Climate c : Climate.values()) {
-            TextView chip = chip(c.label, d.climate == c);
-            chip.setOnClickListener(v -> {
-                if (d.climate == c) return;
-                d.climate = c;
-                replanDay(index, false);
-            });
+        for (Climate cl : Climate.values()) {
+            TextView chip = chip(cl.label, d.climate == cl);
+            if (!d.worn) chip.setOnClickListener(v -> changeClimate(index, cl));
             chips.addView(chip, margins(-2, -2, 0, 0, dp(6), 0));
         }
         View gap = new View(this);
         chips.addView(gap, new LinearLayout.LayoutParams(0, 1, 1));
         TextView work = chip("Trabajo", d.work);
-        work.setOnClickListener(v -> {
-            d.work = !d.work;
-            replanDay(index, false);
-        });
+        if (!d.worn) work.setOnClickListener(v -> toggleWork(index));
         chips.addView(work);
         card.addView(chips, margins(-1, -2, 0, dp(12), 0, dp(8)));
 
@@ -294,24 +297,105 @@ public class MainActivity extends Activity {
             card.addView(warn, margins(-1, -2, 0, dp(6), 0, 0));
         }
 
-        if (!d.work) {
-            TextView other = text("Otra combinación", 13, c.accent);
-            other.setPadding(dp(8), dp(10), 0, dp(4));
-            other.setGravity(Gravity.END);
-            other.setOnClickListener(v -> replanDay(index, true));
-            card.addView(other, new LinearLayout.LayoutParams(-1, -2));
+        LinearLayout actions = row();
+        actions.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        if (d.worn) {
+            actions.addView(link("Deshacer", v -> {
+                store.unconfirm(d);
+                store.save();
+                render();
+            }));
         } else {
-            card.addView(text("La ropa de trabajo sigue tu guía formal.", 12, c.muted), margins(-1, -2, 0, dp(8), 0, dp(4)));
+            if (!d.work) actions.addView(link("Otra combinación", v -> replanDay(index, true)));
+            if (isToday && !d.items.isEmpty()) {
+                actions.addView(pill("Me lo he puesto", true, v -> {
+                    store.confirm(d);
+                    store.save();
+                    render();
+                }), margins(-2, -2, dp(12), 0, 0, 0));
+            }
+        }
+        card.addView(actions, margins(-1, -2, 0, dp(10), 0, 0));
+        if (d.work && !d.worn) {
+            card.addView(text("La ropa de trabajo sigue tu guía formal.", 12, c.muted), margins(-1, -2, 0, dp(6), 0, 0));
         }
         return withMargin(card, 0, dp(12), 0, 0);
     }
 
+    /**
+     * Cambia el clima de un día. Si ya hubo un conjunto para ese clima y sigue cabiendo en la colada,
+     * se recupera; si no, se conserva la ropa base y solo cambian las capas.
+     */
+    private void changeClimate(int index, Climate climate) {
+        PlanDay d = store.plan.get(index);
+        if (d.climate == climate) return;
+        if (!d.work && !d.items.isEmpty()) d.variants.put(d.climate.name(), new ArrayList<>(d.items));
+        d.climate = climate;
+        if (d.work) {
+            replanDay(index, false);
+            return;
+        }
+        if (restoreVariant(index)) return;
+        d.keep = new ArrayList<>(d.items);
+        replanDay(index, false);
+    }
+
+    private void toggleWork(int index) {
+        PlanDay d = store.plan.get(index);
+        if (!d.work && !d.items.isEmpty()) d.variants.put(d.climate.name(), new ArrayList<>(d.items));
+        d.work = !d.work;
+        if (!d.work && restoreVariant(index)) return;
+        replanDay(index, false);
+    }
+
+    private boolean restoreVariant(int index) {
+        PlanDay d = store.plan.get(index);
+        List<String> saved = d.variants.get(d.climate.name());
+        if (saved == null || !Planner.fits(store.wardrobe, store.plan, index, saved, store.settings)) return false;
+        d.items.clear();
+        d.items.addAll(saved);
+        d.note = "";
+        d.warning = "";
+        for (String id : saved) {
+            Garment g = store.garment(id);
+            if (g != null && g.cat == Cat.CAMISA) d.note = "Camisa por dentro.";
+        }
+        store.save();
+        render();
+        return true;
+    }
+
     private View itemRow(Garment g) {
         LinearLayout r = row();
-        r.setPadding(0, dp(5), 0, dp(5));
-        r.addView(swatch(g.color, 14), margins(dp(14), dp(14), 0, 0, dp(12), 0));
-        r.addView(text(g.name, 15, c.text));
+        r.setPadding(0, dp(4), 0, dp(4));
+        r.addView(icon(g, 40), margins(dp(40), dp(40), 0, 0, dp(12), 0));
+        r.addView(text(g.name, 15, c.text), new LinearLayout.LayoutParams(0, -2, 1));
         return r;
+    }
+
+    /** Silueta de la prenda sobre una baldosa del color de fondo, para que destaque dentro de la tarjeta. */
+    private View icon(Garment g, int sizeDp) {
+        View v = new View(this);
+        GarmentIcon drawable = new GarmentIcon(g.cat, g.color, c.border);
+        int pad = dp(4);
+        android.graphics.drawable.LayerDrawable tile = new android.graphics.drawable.LayerDrawable(
+                new android.graphics.drawable.Drawable[] {rounded(c.bg, 10, 0), drawable});
+        tile.setLayerInset(1, pad, pad, pad, pad);
+        v.setBackground(tile);
+        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        v.setMinimumWidth(dp(sizeDp));
+        v.setMinimumHeight(dp(sizeDp));
+        return v;
+    }
+
+    private TextView link(String s, View.OnClickListener l) {
+        TextView t = text(s, 14, c.accent);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setPadding(dp(8), dp(10), dp(8), dp(10));
+        t.setMinHeight(dp(40));
+        t.setGravity(Gravity.CENTER);
+        t.setOnClickListener(l);
+        return t;
     }
 
     private String dateLabel(int day, int today) {
@@ -338,7 +422,7 @@ public class MainActivity extends Activity {
                 .setTitle("¿Colada hecha?")
                 .setMessage("Toda la ropa vuelve a contar como limpia.")
                 .setPositiveButton("Sí", (dlg, w) -> {
-                    Planner.laundry(store.wardrobe);
+                    store.washAll();
                     replanPending();
                 })
                 .setNegativeButton("No", null)
@@ -372,10 +456,10 @@ public class MainActivity extends Activity {
     private View garmentRow(Garment g) {
         LinearLayout r = row();
         r.setPadding(0, dp(12), 0, dp(12));
-        View sw = swatch(g.color, 22);
-        // Solo se atenúa la muestra: el texto conserva su contraste y «Fuera de las combinaciones» indica el estado.
+        View sw = icon(g, 40);
+        // Solo se atenúa la silueta: el texto conserva su contraste y «Fuera de las combinaciones» indica el estado.
         sw.setAlpha(g.active ? 1f : 0.4f);
-        r.addView(sw, margins(dp(22), dp(22), 0, 0, dp(14), 0));
+        r.addView(sw, margins(dp(40), dp(40), 0, 0, dp(14), 0));
         LinearLayout col = new LinearLayout(this);
         col.setOrientation(LinearLayout.VERTICAL);
         col.addView(text(g.name + (g.qty > 1 ? "  ×" + g.qty : ""), 15, c.text));
@@ -556,8 +640,10 @@ public class MainActivity extends Activity {
                 "No repite un conjunto de las últimas semanas ni la misma prenda dos días seguidos si puede evitarlo.",
                 "Frío: jersey y chaqueta. Templado: chaqueta o americana. Calor: sin capas.",
                 "El jersey contrasta con lo que lleva debajo y la chaqueta con lo que cubre.",
-                "La americana va sola sobre camisa o camiseta oscura, y nunca con deportivas.",
-                "Los días de trabajo siguen tu guía formal fija.",
+                "La americana va sola sobre una camiseta oscura, y nunca con deportivas.",
+                "Los días de trabajo siguen tu guía formal fija, con cinturón y zapatos negros. Las camisas Oxford solo salen esos días.",
+                "Al cambiar el clima conserva la ropa base y cambia solo las capas.",
+                "Solo cuentan como usos los días que confirmas con «Me lo he puesto».",
         };
         for (String r : rules) content.addView(text("·  " + r, 14, c.muted), margins(-1, -2, 0, dp(4), 0, dp(4)));
 
@@ -705,19 +791,6 @@ public class MainActivity extends Activity {
         t.setBackground(rounded(primary ? c.accent : c.card, 20, primary ? 0 : c.border));
         t.setOnClickListener(l);
         return t;
-    }
-
-    private View swatch(int rgb, int sizeDp) {
-        View v = new View(this);
-        GradientDrawable d = new GradientDrawable();
-        d.setShape(GradientDrawable.OVAL);
-        d.setColor(0xFF000000 | rgb);
-        d.setStroke(dp(1), c.swatchEdge);
-        v.setBackground(d);
-        v.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        v.setMinimumWidth(dp(sizeDp));
-        v.setMinimumHeight(dp(sizeDp));
-        return v;
     }
 
     private GradientDrawable dotDrawable(int rgb, boolean selected) {

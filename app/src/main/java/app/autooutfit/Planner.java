@@ -35,17 +35,19 @@ public final class Planner {
             {"americana-marino", "camisa-azul-claro", "pantalon-gris"},
             {"jersey-azul-oscuro", "camisa-celeste-rayas", "pantalon-marino"},
     };
-    static final String[] WORK_ALWAYS = {"zapatos-negros", "tirantes"};
+    static final String[] WORK_ALWAYS = {"zapatos-negros", "cinturon-negro"};
 
     /** Puntos de penalización. El uso acumulado de cada prenda suma uno por cada vez que se puso. */
     private static final double REPEAT = 40, SAME_AS_YESTERDAY = 4, NOISE = 3;
 
     /**
      * Rellena los días no bloqueados. {@code days} va en orden y empieza hoy; los días bloqueados
-     * conservan su ropa pero cuentan para la colada. {@code avoid} son conjuntos que no se deben dar.
+     * conservan su ropa pero cuentan para la colada. Los días confirmados siempre quedan bloqueados.
+     * {@code avoid} son conjuntos que no se deben dar.
      */
     public static void plan(List<Garment> wardrobe, List<PlanDay> days, boolean[] locked,
                             List<Worn> history, Settings s, Set<String> avoid, Random rnd) {
+        for (int i = 0; i < days.size(); i++) locked[i] |= days.get(i).worn;
         Map<String, Garment> byId = index(wardrobe);
         Map<String, Integer> used = new HashMap<>();
         Map<String, Integer> totals = new HashMap<>();
@@ -86,7 +88,8 @@ public final class Planner {
         for (int i = start; i <= end; i++) {
             PlanDay d = days.get(i);
             if (!locked[i] && d.work) work(byId, d, used);
-            if (locked[i] || d.work) consume(d.items, used, totals);
+            // Lo confirmado ya está sumado en los contadores del armario.
+            if ((locked[i] || d.work) && !d.worn) consume(d.items, used, totals);
         }
         // 2. Días de diario, en orden, con lo que queda limpio.
         for (int i = start; i <= end; i++) {
@@ -101,7 +104,7 @@ public final class Planner {
 
     private static void work(Map<String, Garment> byId, PlanDay d, Map<String, Integer> used) {
         d.items.clear();
-        d.note = "Camisa por dentro y tirantes, sin cinturón.";
+        d.note = "Camisa por dentro.";
         d.warning = "";
         int wd = d.weekday();
         String[] base = WORK[wd < 5 ? wd : (wd == 5 ? 0 : 2)]; // sábado como lunes, domingo como miércoles
@@ -132,6 +135,16 @@ public final class Planner {
         List<Garment> tops = pick(wardrobe, used, Cat.CAMISETA, Cat.CAMISA);
         List<Garment> bottoms = pick(wardrobe, used, Cat.PANTALON);
         List<Garment> shoes = pick(wardrobe, used, Cat.CALZADO);
+        List<Garment> belts = pick(wardrobe, used, Cat.CINTURON);
+        boolean kept = !d.keep.isEmpty();
+        if (kept) {
+            // Al cambiar de clima se conserva la base y solo cambian las capas, si sigue limpia.
+            tops = keepOnly(tops, d.keep);
+            bottoms = keepOnly(bottoms, d.keep);
+            shoes = keepOnly(shoes, d.keep);
+            belts = keepOnly(belts, d.keep);
+            d.keep = new ArrayList<>();
+        }
         List<Garment> jerseys = new ArrayList<>(), outers = new ArrayList<>();
         String overused = "";
         if (d.climate == Climate.FRIO) {
@@ -158,6 +171,8 @@ public final class Planner {
         }
         if (jerseys.isEmpty()) jerseys.add(null);
         if (outers.isEmpty()) outers.add(null);
+        // Sin cinturón solo cuando ninguno combina con el resto del conjunto: va el último.
+        belts.add(null);
 
         Set<String> yest = new HashSet<>(yesterday);
         double best = Double.MAX_VALUE;
@@ -167,27 +182,37 @@ public final class Planner {
                 for (Garment outer : outers)
                     for (Garment bottom : bottoms)
                         for (Garment shoe : shoes) {
-                            Garment[] o = {top, jersey, outer, bottom, shoe};
-                            if (!valid(o)) continue;
-                            double score = rnd.nextDouble() * NOISE;
-                            for (Garment g : o) {
-                                if (g == null) continue;
-                                score += (double) totals.get(g.id) / g.qty;
-                                if (yest.contains(g.id)) score += SAME_AS_YESTERDAY;
-                            }
-                            if (recent.contains(signature(ids(o), byId))) score += REPEAT;
-                            if (score < best) {
-                                best = score;
-                                choice = o;
+                            boolean belted = false;
+                            for (Garment belt : belts) {
+                                if (belt == null && belted) continue;
+                                Garment[] o = {top, jersey, outer, bottom, shoe, belt};
+                                if (!valid(o)) continue;
+                                if (belt != null) belted = true;
+                                double score = rnd.nextDouble() * NOISE;
+                                for (Garment g : o) {
+                                    if (g == null) continue;
+                                    score += (double) totals.get(g.id) / g.qty;
+                                    if (yest.contains(g.id)) score += SAME_AS_YESTERDAY;
+                                }
+                                if (recent.contains(signature(ids(o), byId))) score += REPEAT;
+                                if (score < best) {
+                                    best = score;
+                                    choice = o;
+                                }
                             }
                         }
+        if (choice == null && kept) {
+            // La base de antes no combina con las capas del nuevo clima: se elige el conjunto entero.
+            casual(byId, wardrobe, d, used, totals, recent, yesterday, rnd);
+            return;
+        }
         if (choice == null) {
             d.warning = "Ninguna combinación limpia cumple las reglas. Pon la colada o revisa el armario.";
             return;
         }
         d.items.addAll(ids(choice));
         d.warning = overused;
-        if (choice[0].cat == Cat.CAMISA) d.note = "Camisa por dentro con cinturón marrón.";
+        if (choice[0].cat == Cat.CAMISA) d.note = "Camisa por dentro.";
     }
 
     /**
@@ -217,6 +242,65 @@ public final class Planner {
             max = Math.max(max, g.level);
         }
         return max - min <= 1;
+    }
+
+    /** Deja solo las prendas de {@code keep}; si ninguna sigue disponible, devuelve la lista entera. */
+    private static List<Garment> keepOnly(List<Garment> list, List<String> keep) {
+        List<Garment> out = new ArrayList<>();
+        for (Garment g : list) if (keep.contains(g.id)) out.add(g);
+        return out.isEmpty() ? list : out;
+    }
+
+    /**
+     * Comprueba que el día {@code index} puede llevar {@code items} sin pasar del límite de lavado de
+     * ninguna prenda, contando el resto de días del plan y las coladas entre medias.
+     */
+    public static boolean fits(List<Garment> wardrobe, List<PlanDay> days, int index, List<String> items, Settings s) {
+        Map<String, Garment> byId = index(wardrobe);
+        Garment[] o = new Garment[6];
+        for (String id : items) {
+            Garment g = byId.get(id);
+            if (g == null || !g.forCasual()) return false;
+            int slot = slot(g.cat);
+            if (slot < 0 || o[slot] != null) return false;
+            o[slot] = g;
+        }
+        if (o[0] == null || o[3] == null || o[4] == null || !valid(o)) return false;
+
+        // Solo cuenta el exceso de las prendas de la variante en el periodo de colada de ese día:
+        // otro día puede ir por encima del límite con aviso sin que eso impida recuperar la variante.
+        Map<String, Integer> used = new HashMap<>();
+        for (Garment g : wardrobe) used.put(g.id, g.usedSinceWash);
+        boolean inPeriod = false;
+        for (int i = 0; i < days.size(); i++) {
+            PlanDay d = days.get(i);
+            if (i == index) inPeriod = true;
+            List<String> list = i == index ? items : d.items;
+            if (!d.worn || i == index) for (String id : list) if (used.containsKey(id)) used.put(id, used.get(id) + 1);
+            boolean washed = d.weekday() == s.laundryDay;
+            if (inPeriod && (washed || i == days.size() - 1)) {
+                for (String id : items) {
+                    Garment g = byId.get(id);
+                    if (g.washEvery > 0 && used.get(id) > g.qty * g.washEvery) return false;
+                }
+                return true;
+            }
+            if (washed) for (String id : used.keySet()) used.put(id, 0);
+        }
+        return true;
+    }
+
+    /** Posición de cada tipo en un conjunto de diario: arriba, jersey, capa, pantalón, calzado, cinturón. */
+    private static int slot(Cat cat) {
+        switch (cat) {
+            case CAMISETA: case CAMISA: return 0;
+            case JERSEY: return 1;
+            case CHAQUETA: case AMERICANA: return 2;
+            case PANTALON: return 3;
+            case CALZADO: return 4;
+            case CINTURON: return 5;
+            default: return -1;
+        }
     }
 
     /** Prendas de diario de esas categorías con usos limpios; con {@code used} nulo, aunque estén sucias. */
@@ -249,18 +333,29 @@ public final class Planner {
         }
     }
 
+    /** Deshace una confirmación. */
+    public static void unwear(List<Garment> wardrobe, PlanDay d) {
+        Map<String, Garment> byId = index(wardrobe);
+        for (String id : d.items) {
+            Garment g = byId.get(id);
+            if (g == null) continue;
+            g.usedSinceWash = Math.max(0, g.usedSinceWash - 1);
+            g.totalWears = Math.max(0, g.totalWears - 1);
+        }
+    }
+
     public static void laundry(List<Garment> wardrobe) {
         for (Garment g : wardrobe) g.usedSinceWash = 0;
     }
 
     /**
-     * Identifica un conjunto sin contar calzado ni tirantes, que cambian poco el aspecto.
+     * Identifica un conjunto sin contar calzado, cinturón ni tirantes, que cambian poco el aspecto.
      */
     public static String signature(Collection<String> items, Map<String, Garment> byId) {
         List<String> parts = new ArrayList<>();
         for (String id : items) {
             Garment g = byId.get(id);
-            if (g != null && (g.cat == Cat.CALZADO || g.cat == Cat.TIRANTES)) continue;
+            if (g != null && (g.cat == Cat.CALZADO || g.cat == Cat.TIRANTES || g.cat == Cat.CINTURON)) continue;
             parts.add(id);
         }
         parts.sort(null);

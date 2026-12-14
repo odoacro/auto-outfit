@@ -20,7 +20,9 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Estado completo en un fichero JSON dentro de la app. Sobrevive a las actualizaciones porque cada APK
@@ -28,6 +30,8 @@ import java.util.List;
  */
 public final class Store {
     private static final String FILE = "estado.json";
+    /** Formato del fichero. Un estado de otro formato se descarta y se empieza con el armario inicial. */
+    private static final int VERSION = 2;
     /** Historial que se conserva: medio año basta para no repetir y pesa poco. */
     private static final int HISTORY_DAYS = 183;
 
@@ -50,7 +54,13 @@ public final class Store {
             return s;
         }
         try {
-            s.read(new JSONObject(readAll(s.file)));
+            JSONObject o = new JSONObject(readAll(s.file));
+            if (o.getInt("version") != VERSION) {
+                s.wardrobe.addAll(Model.seed());
+                s.lastProcessed = today - 1;
+                return s;
+            }
+            s.read(o);
         } catch (IOException | JSONException e) {
             // Un estado ilegible no puede ocurrir salvo corrupción del almacenamiento: no se oculta.
             throw new IllegalStateException("No se pudo leer " + FILE, e);
@@ -70,16 +80,11 @@ public final class Store {
     }
 
     /**
-     * Apunta como puestos los días ya pasados del plan y aplica la colada de los días de colada.
-     * Después deja el plan con los siete días que empiezan hoy.
+     * Aplica la colada de los días de colada ya pasados y deja el plan con los siete días que empiezan
+     * hoy. Solo cuentan como puestos los días confirmados, que se apuntaron al confirmarlos.
      */
     public void catchUp(int today) {
         for (int d = lastProcessed + 1; d < today; d++) {
-            PlanDay p = find(d);
-            if (p != null && !p.items.isEmpty()) {
-                Planner.wear(wardrobe, p);
-                history.add(new Worn(d, Planner.signature(p.items, Planner.index(wardrobe)), new ArrayList<>(p.items)));
-            }
             if (PlanDay.weekday(d) == settings.laundryDay) Planner.laundry(wardrobe);
         }
         if (today - 1 > lastProcessed) lastProcessed = today - 1;
@@ -96,6 +101,32 @@ public final class Store {
         return null;
     }
 
+    /** Apunta el conjunto del día como puesto. */
+    public void confirm(PlanDay d) {
+        d.worn = true;
+        Planner.wear(wardrobe, d);
+        history.add(new Worn(d.day, Planner.signature(d.items, Planner.index(wardrobe)), new ArrayList<>(d.items)));
+    }
+
+    public void unconfirm(PlanDay d) {
+        d.worn = false;
+        Planner.unwear(wardrobe, d);
+        history.removeIf(w -> w.day == d.day);
+    }
+
+    /** Colada a mano: todo queda limpio salvo lo que ya se confirmó hoy, que sigue puesto. */
+    public void washAll() {
+        Planner.laundry(wardrobe);
+        Map<String, Garment> byId = Planner.index(wardrobe);
+        for (PlanDay d : plan) {
+            if (!d.worn) continue;
+            for (String id : d.items) {
+                Garment g = byId.get(id);
+                if (g != null) g.usedSinceWash++;
+            }
+        }
+    }
+
     public Garment garment(String id) {
         for (Garment g : wardrobe) if (g.id.equals(id)) return g;
         return null;
@@ -105,7 +136,7 @@ public final class Store {
 
     private JSONObject toJson() throws JSONException {
         JSONObject o = new JSONObject();
-        o.put("version", 1);
+        o.put("version", VERSION);
         o.put("lastProcessed", lastProcessed);
         o.put("laundryDay", settings.laundryDay);
         o.put("noRepeatWeeks", settings.noRepeatWeeks);
@@ -136,6 +167,10 @@ public final class Store {
             j.put("items", new JSONArray(d.items));
             j.put("note", d.note);
             j.put("warning", d.warning);
+            j.put("worn", d.worn);
+            JSONObject v = new JSONObject();
+            for (Map.Entry<String, List<String>> e : d.variants.entrySet()) v.put(e.getKey(), new JSONArray(e.getValue()));
+            j.put("variants", v);
             p.put(j);
         }
         o.put("plan", p);
@@ -177,6 +212,16 @@ public final class Store {
             for (int k = 0; k < items.length(); k++) d.items.add(items.getString(k));
             d.note = j.getString("note");
             d.warning = j.getString("warning");
+            d.worn = j.getBoolean("worn");
+            JSONObject v = j.getJSONObject("variants");
+            Iterator<String> keys = v.keys();
+            while (keys.hasNext()) {
+                String k = keys.next();
+                JSONArray a = v.getJSONArray(k);
+                List<String> ids = new ArrayList<>();
+                for (int n = 0; n < a.length(); n++) ids.add(a.getString(n));
+                d.variants.put(k, ids);
+            }
             plan.add(d);
         }
         JSONArray h = o.getJSONArray("history");

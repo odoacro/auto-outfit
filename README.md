@@ -8,13 +8,14 @@ Descarga `AutoOutfit.apk` de la [última compilación](https://github.com/odoacr
 
 ## Uso
 
-- **Semana.** Siete tarjetas desde hoy. Marca en cada día si hace frío, templado o calor y si es día de trabajo. «Otra combinación» cambia ese día y «Nueva semana» cambia todos.
+- **Semana.** Siete tarjetas desde hoy, con un dibujo de cada prenda pintado con su color. Marca en cada día si hace frío, templado o calor y si es día de trabajo. Al cambiar el clima se conserva la ropa base y solo cambian las capas; si vuelves a un clima anterior, recupera su conjunto. «Otra combinación» cambia ese día y «Nueva semana» cambia todos.
+- **Me lo he puesto.** Confirma el conjunto de hoy. Solo los días confirmados cuentan como usos; «Deshacer» lo anula.
 - **Armario.** Tus prendas con sus usos limpios. Toca una para editarla. «He puesto la colada» vuelve a dejar toda la ropa limpia.
 - **Ajustes.** Tema claro u oscuro, día de colada y semanas sin repetir un conjunto.
 
 La interfaz usa la paleta Gruvbox y cumple WCAG 2.2 AA en contraste (texto ≥ 4,5:1, bordes de controles ≥ 3:1) y en tamaño de los objetivos táctiles (≥ 24 dp). En modo claro el acento es el azul apagado de Gruvbox, porque su verde agua no llega a 4,5:1.
 
-Los días pasados se apuntan solos como puestos, y el día de colada deja la ropa limpia al terminar.
+El día de colada deja la ropa limpia al terminar.
 
 ## Reglas
 
@@ -25,7 +26,7 @@ Los días pasados se apuntan solos como puestos, y el día de colada deja la rop
 5. El jersey contrasta con lo que lleva debajo, y la chaqueta con lo que cubre. El contraste se mide en el espacio de color CIELAB.
 6. La americana va sola sobre una camisa o una camiseta oscura.
 7. El estilo de las prendas de un conjunto no se separa más de un nivel (deportivo, diario, arreglado, de vestir).
-8. Los días de trabajo siguen una plantilla formal fija por día de la semana.
+8. Los días de trabajo siguen una plantilla formal fija por día de la semana, con zapatos y cinturón negros. Las camisas Oxford y los pantalones de vestir solo salen esos días. Los tirantes empiezan fuera de las combinaciones.
 9. Si en una semana de frío no llegan los jerséis a la colada, repite uno y avisa.
 
 ## Datos
